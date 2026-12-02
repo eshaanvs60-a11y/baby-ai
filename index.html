@@ -1,0 +1,1334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Digital Baby — an AI that learns from zero</title>
+<meta name="description" content="An AI baby that learns from zero, on your own device.">
+<meta name="theme-color" content="#e0795a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Baby">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root{--bg:#fbf7f2;--card:#fff;--ink:#2b2420;--muted:#857a70;--line:#ece3d9;--accent:#e0795a;--good:#4aa37a;--warn:#d9a33a;--bad:#c9534f;--blue:#4b8bd6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{padding:18px 24px 6px}
+  h1{margin:0;font-size:24px}
+  header p{margin:4px 0 0;color:var(--muted);max-width:900px}
+  #babyBox{position:relative;width:100%;height:330px;cursor:pointer;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#fffaf4,#f1e4d6)}
+  #babyBox:fullscreen{height:100vh;border-radius:0}
+  #babyBox canvas.three{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #face{position:absolute;left:50%;top:20px;transform:translateX(-50%);pointer-events:none;z-index:2}
+  #fsBtn{position:absolute;right:8px;bottom:8px;z-index:3;padding:4px 8px;font-size:12px;opacity:.8}
+  main{display:grid;grid-template-columns:350px 1fr 340px;gap:16px;padding:14px 24px 30px;align-items:start}
+  @media (max-width:1150px){main{grid-template-columns:1fr 1fr}}
+  @media (max-width:760px){
+    main{grid-template-columns:1fr;padding:10px 12px 24px;gap:10px}
+    header{padding:14px 14px 4px} h1{font-size:21px}
+    #babyBox{height:300px}
+    button,select,input[type=text]{min-height:42px}
+    .row button{flex:1 1 auto}
+    .senses{grid-template-columns:1fr 1fr}
+  }
+  html{-webkit-text-size-adjust:100%} button{touch-action:manipulation}
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  #installBar{display:none;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+  .card h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+  #face{display:block;margin:0 auto;width:280px;height:280px;cursor:pointer}
+  .stage{text-align:center;font-weight:600;font-size:17px;margin-top:4px}
+  .stage small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+  .bar{display:grid;grid-template-columns:92px 1fr 34px;align-items:center;gap:8px;font-size:13px;margin:5px 0}
+  .bar .track{height:9px;background:#f1ebe4;border-radius:9px;overflow:hidden}
+  .bar .fill{height:100%;width:0;border-radius:9px;transition:width .2s}
+  .bar span:last-child{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer}
+  button:hover{border-color:#d6c8b8}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:12px 18px;font-size:16px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  input[type=text]{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;flex:1;min-width:120px}
+  .senses{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .senses figure{margin:0}
+  .senses figcaption{font-size:12px;color:var(--muted);margin-top:4px}
+  video,#seeCv{width:100%;aspect-ratio:4/3;border-radius:10px;background:#222;display:block;transform:scaleX(-1)}
+  #seeCv{image-rendering:pixelated}
+  #earCv{width:100%;height:70px;display:block;background:#f6f1eb;border-radius:10px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+  .thing{border:2px solid var(--line);border-radius:10px;padding:5px;text-align:center;font-size:12px;background:#fffdfa}
+  .thing.on{border-color:var(--accent);box-shadow:0 0 0 3px #e0795a33}
+  .thing canvas{width:100%;aspect-ratio:4/3;image-rendering:pixelated;border-radius:6px;transform:scaleX(-1);display:block}
+  .thing b{display:block;font-size:14px;margin-top:3px}
+  .thing .meta{color:var(--muted)}
+  .empty{color:var(--muted);font-size:14px}
+  #log{list-style:none;margin:0;padding:0;max-height:330px;overflow:auto;font-size:13.5px}
+  #log li{padding:5px 0;border-bottom:1px dashed var(--line)}
+  #log time{color:var(--muted);font-size:11px;margin-right:6px;font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td{padding:4px 2px;border-bottom:1px solid var(--line)}
+  td.n{color:var(--muted);text-align:right;width:40px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px}
+  .stats div{background:#f8f3ed;border-radius:8px;padding:6px 8px}
+  .stats b{display:block;font-size:17px}
+  .help{font-size:13.5px;color:#4d433b}
+  .help ol{padding-left:18px;margin:6px 0}
+  label.dna{display:block;font-size:13px;margin:8px 0}
+  label.dna input{width:100%}
+  .note{font-size:12.5px;color:var(--muted)}
+  #startBox{text-align:center;padding:20px 10px}
+  .sounds{display:flex;flex-wrap:wrap;gap:6px}
+  .sounds canvas{width:64px;height:26px;background:#f6f1eb;border-radius:5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>👶 Digital Baby</h1>
+  <p>An AI that starts with <b>no knowledge</b>, only "DNA": a few built-in senses, drives and learning rules. It learns what things look like, what words mean and how to feel about things from your camera, your voice and your hugs.</p>
+  <div id="installBar"><button id="installBtn" class="primary" style="padding:8px 14px;font-size:15px">📲 Install as app</button><span id="installHint" class="note"></span></div>
+</header>
+
+<main>
+  <!-- LEFT: the baby -->
+  <section>
+    <div class="card">
+      <div id="babyBox" title="Click to hug the baby">
+        <canvas id="face" width="280" height="280"></canvas>
+        <button id="fsBtn" title="Full screen (renders at your screen's full resolution, up to 4K)">⛶ Full screen</button>
+      </div>
+      <div class="stage" id="stage">Not born yet<small>Press "Wake the baby up"</small></div>
+    </div>
+    <div class="card">
+      <h2>Feelings (innate drives)</h2>
+      <div id="bars"></div>
+    </div>
+    <div class="card">
+      <h2>Body (real computer resources)</h2>
+      <div class="stats" id="bodyStats"></div>
+      <p class="note">Happy → the computer gives its brain more: faster thinking (more CPU time), more memory slots (RAM) and stronger learning. Sad, angry or scared → less. Low laptop battery → weak and sleepy. Charging → "eating". A busy computer → "headache".</p>
+    </div>
+    <div class="card">
+      <h2>Interact</h2>
+      <div class="row" style="margin-bottom:8px">
+        <button id="hugBtn">🤗 Hug / praise</button>
+        <button id="noBtn">✋ "No, that's wrong"</button>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <input id="teach" type="text" placeholder="Type a word while showing something…">
+        <button id="teachBtn">Say it</button>
+      </div>
+      <div class="row">
+        <button id="sleepBtn">😴 Put to sleep</button>
+        <button id="resetBtn">🔄 New baby (erase brain)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MIDDLE: senses + memories -->
+  <section>
+    <div class="card" id="startBox">
+      <button class="primary" id="startBtn">👁️ Wake the baby up (camera + microphone)</button>
+      <p class="note" id="startNote">The baby needs your camera (eyes) and microphone (ears). Best opened with <b>start-baby.cmd</b> in Chrome or Edge. Nothing leaves your computer except speech-to-words, if your browser uses an online recogniser.</p>
+    </div>
+    <div class="card">
+      <h2>Senses</h2>
+      <div class="senses">
+        <figure><video id="video" playsinline muted></video><figcaption>Camera (your view)</figcaption></figure>
+        <figure><canvas id="seeCv" width="24" height="18"></canvas><figcaption id="seeCap">What the baby's eyes really get: 24×18 pixels</figcaption></figure>
+      </div>
+      <canvas id="earCv" width="600" height="70" style="margin-top:10px"></canvas>
+      <div class="note" id="earCap">Ears: 16 frequency bands (low → high)</div>
+    </div>
+    <div class="card">
+      <h2>🖥️ Playroom computer: learning skills by trial and error</h2>
+      <div class="row" id="skillTabs" style="margin-bottom:10px"></div>
+      <canvas id="playCv" width="320" height="240" style="width:100%;max-width:520px;display:block;margin:0 auto;border-radius:10px;background:#1f2430"></canvas>
+      <div id="playInfo" class="note" style="margin-top:8px"></div>
+      <canvas id="curveCv" width="520" height="70" style="width:100%;height:70px;display:block;margin-top:6px;background:#f6f1eb;border-radius:8px"></canvas>
+      <div class="note" style="margin-top:2px">Learning curve: success rate over its tries (dashed line = "mastered", 85%)</div>
+      <div id="playKnow" style="font-size:13px;margin-top:8px;white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="practiceBtn">▶️ Start practising</button>
+        <select id="speedSel" style="font:inherit;border:1px solid var(--line);border-radius:10px;padding:6px"><option value="watch">👀 Watch it try</option><option value="fast">⏩ Fast (practise a lot)</option></select>
+        <button id="forgetSkillBtn">🧽 Forget this skill</button>
+      </div>
+      <p class="note">Nobody tells it the rules or the answer. It only feels a reward 💚 when something good happens or "pain" 💔 when something bad happens, and gradually works out what to do (reinforcement learning). The surprise when a reward is better than expected is its dopamine. Happier means more thinking power, which means faster learning.</p>
+    </div>
+    <div class="card">
+      <h2>Things I've learned to recognise</h2>
+      <div class="grid" id="things"><div class="empty">Nothing yet. A newborn's world is just blurry light.</div></div>
+    </div>
+    <div class="card">
+      <h2>Sounds I know</h2>
+      <div class="sounds" id="sounds"><span class="empty">No sounds learned yet.</span></div>
+    </div>
+  </section>
+
+  <!-- RIGHT: mind -->
+  <section>
+    <div class="card">
+      <h2>Brain stats</h2>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="card">
+      <h2>Thoughts</h2>
+      <ul id="log"></ul>
+    </div>
+    <div class="card">
+      <h2>Words I've heard</h2>
+      <table id="words"><tr><td class="empty">No words yet.</td></tr></table>
+      <p class="note">A word only gets a meaning when it keeps showing up with the <i>same</i> thing. Words like "the" or "this" appear with everything, so the baby learns they don't name anything (cross-situational learning).</p>
+    </div>
+    <div class="card help">
+      <h2>How to raise it</h2>
+      <ol>
+        <li>Hold an object <b>close</b> to the camera and keep it still for a second. The baby notices it as a new "thing".</li>
+        <li>While it's looking, say the name out loud a few times ("ball… ball"), or type it in the box.</li>
+        <li>Show other things too, so it can work out which word goes with which.</li>
+        <li>When it says a word, hug it if it's right or press "No" if it's wrong.</li>
+        <li>Talk to it and hug it, or it gets lonely and cries. Loud noises scare it until it gets used to them.</li>
+        <li>When it's tired it sleeps, and sleeping tidies up its memories.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h2>🧬 DNA (built-in settings)</h2>
+      <label class="dna">Pickiness: how different something must look to count as new <b id="thrV"></b>
+        <input id="thr" type="range" min="0.60" max="0.96" step="0.01"></label>
+      <label class="dna">Learning speed <b id="lrV"></b>
+        <input id="lr" type="range" min="0.3" max="3" step="0.1"></label>
+      <label class="dna">Attention span (ticks to notice a new thing) <b id="attV"></b>
+        <input id="att" type="range" min="2" max="10" step="1"></label>
+      <p class="note">This is the only thing it's born with: senses, feelings, and rules like "connections that fire together get stronger". Everything in "Things", "Sounds" and "Words" is learned.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+/* =========================================================
+   DNA: everything the baby is born with. No knowledge, only
+   senses, drives and learning rules.
+   ========================================================= */
+const DNA = {
+  W: 24, H: 18,            // eye resolution (like a newborn's blurry vision)
+  BANDS: 16,               // ear frequency bands
+  newThingThreshold: 0.84, // similarity below this = "something new"
+  attentionTicks: 4,       // must look at something this long to remember it
+  learnSpeed: 1.0,
+  soundThreshold: 0.82,
+  maxThings: 36,
+  maxSounds: 14,
+  hebb: 0.15,              // "fire together, wire together" strength
+  tickMs: 200,
+};
+const KEY = 'digitalBaby.v1';
+const W = DNA.W, H = DNA.H;
+
+/* ---------- older phone/tablet browsers: add canvas roundRect if missing ---------- */
+if(typeof CanvasRenderingContext2D!=='undefined' && !CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){ r=Math.min(r,w/2,h/2);
+    this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r); this.arcTo(x+w,y+h,x,y+h,r); this.arcTo(x,y+h,x,y,r); this.arcTo(x,y,x+w,y,r); this.closePath(); };
+}
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+function unit(v){ let m=0; for(const x of v) m+=x; m/=v.length; const o=new Array(v.length); let n=0;
+  for(let i=0;i<v.length;i++){ o[i]=v[i]-m; n+=o[i]*o[i]; } n=Math.sqrt(n)||1; for(let i=0;i<o.length;i++) o[i]/=n; return o; }
+function dot(a,b){ let s=0; for(let i=0;i<a.length;i++) s+=a[i]*b[i]; return s; }
+function blend(a,b,r){ const o=new Array(a.length); for(let i=0;i<a.length;i++) o[i]=a[i]*(1-r)+b[i]*r; return o; }
+const now = () => performance.now();
+
+/* ---------- brain (what gets learned & saved) ---------- */
+function freshBrain(){ return { ageTicks:0, nextId:1, things:[], sounds:[], words:{}, transitions:{}, sleeps:0, hugs:0, wordsHeard:0, born:Date.now() }; }
+let brain = load() || freshBrain();
+function load(){ try{ const s=localStorage.getItem(KEY); return s ? JSON.parse(s) : null; }catch(e){ return null; } }
+function save(){
+  try{
+    localStorage.setItem(KEY, JSON.stringify(brain, (k,v)=>{
+      if(k.startsWith('_')) return undefined;
+      if(k==='f') return v.map(x=>Math.round(x*1e4)/1e4);
+      if(k==='raw') return v.map(x=>Math.round(x));
+      return v;
+    }));
+  }catch(e){ log('⚠️ My memory is full, could not save.'); }
+}
+
+/* ---------- feelings (innate drives) ---------- */
+const emo = { happy:.55, curious:.5, bored:0, fear:0, angry:0, lonely:0, tired:0, dopamine:0 };
+const EMO_UI = [
+  ['happy','😊 Happy','#4aa37a'], ['curious','🔍 Curious','#4b8bd6'], ['bored','😐 Bored','#a59a8f'],
+  ['fear','😨 Scared','#c9534f'], ['angry','😠 Angry','#b5442f'], ['lonely','🥺 Lonely','#9b6bc4'], ['tired','😴 Tired','#d9a33a'],
+  ['dopamine','⚡ Dopamine','#e0795a'],
+];
+$('bars').innerHTML = EMO_UI.map(([k,l,c])=>`<div class="bar"><span>${l}</span><div class="track"><div class="fill" id="b_${k}" style="background:${c}"></div></div><span id="v_${k}">0</span></div>`).join('');
+
+/* =========================================================
+   BODY: feelings change the real computer resources the brain gets
+   ========================================================= */
+const body = { battery:1, charging:true, hasBattery:false, lag:0, stress:0, power:.6, tickMs:200,
+               maxThings:36, learnBoost:1, ramMB:null, level:'normal', lowLogged:false, lastStressLog:0 };
+if(navigator.getBattery){
+  navigator.getBattery().then(b=>{
+    body.hasBattery=true;
+    const upd=()=>{
+      const was=body.charging; body.battery=b.level; body.charging=b.charging;
+      if(!running) return;
+      if(b.charging && !was){ emo.happy=clamp(emo.happy+0.2); log('🍼 Yum! I\'m being charged. Energy is flowing into me.'); }
+      if(!b.charging && was) log('🔌 Unplugged… I need to save energy now.');
+    };
+    upd(); b.addEventListener('levelchange',upd); b.addEventListener('chargingchange',upd);
+  }).catch(()=>{});
+}
+function updateBody(){
+  const energy = body.charging ? 1 : clamp(0.25 + 0.9*body.battery);
+  const mood = clamp(0.3 + 0.9*(emo.happy-0.3) - 0.5*emo.angry - 0.3*emo.fear - 0.2*emo.lonely);
+  body.stress = clamp(body.lag/150);
+  body.power = clamp(mood*energy*(1-0.5*body.stress), 0.1, 1);
+  body.tickMs = Math.round(420 - 300*body.power);   // CPU: 120 ms per thought (fast) … 390 ms (sluggish)
+  body.maxThings = Math.round(16 + 32*body.power);  // RAM: 19 … 48 memory slots
+  body.learnBoost = 0.4 + 1.2*body.power;           // how strongly new things get wired in
+  if(performance.memory) body.ramMB = performance.memory.usedJSHeapSize/1048576;
+  const lvl = body.power>0.7 ? 'high' : body.power<0.35 ? 'low' : 'normal';
+  if(running && lvl!==body.level){
+    if(lvl==='high') log(`⚡ I feel great! My computer gives me more: ${(1000/body.tickMs).toFixed(1)} thoughts/sec and ${body.maxThings} memory slots.`);
+    if(lvl==='low')  log(`🐢 I feel bad… my thinking slows to ${(1000/body.tickMs).toFixed(1)} thoughts/sec and my memory shrinks to ${body.maxThings} slots.`);
+    if(lvl==='normal' && body.level==='low') log('🙂 Feeling better, my thinking is speeding up again.');
+    body.level=lvl;
+  }
+}
+
+/* ---------- runtime state ---------- */
+let running=false, sleeping=false, video, analyser, freq, td, recog=null, recogOk=true;
+let prevGray=null, prevF=null, cand=null, attended=null, lastAttended=null, lastAttendedTime=0;
+let gaze={x:0,y:0}, gazeT={x:0,y:0}, lastRaw=null, bands=new Array(DNA.BANDS).fill(0), rms=0, prevRms=0, noiseFloor=0.01;
+let babySpeaking=false, lastSpeak=0, lastSaid=null, bubble=null, dreamThing=null, crying=false, lastCry=0, lastStartle=0;
+let surprise=0, lastSlow=0, lastSave=0;
+const grab=document.createElement('canvas'); grab.width=W; grab.height=H;
+const gctx=grab.getContext('2d',{willReadFrequently:true});
+
+/* ---------- thoughts log ---------- */
+function log(msg){
+  const li=document.createElement('li');
+  const t=new Date(); li.innerHTML=`<time>${t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time>`;
+  li.appendChild(document.createTextNode(msg));
+  const ul=$('log'); ul.prepend(li); while(ul.children.length>70) ul.lastChild.remove();
+}
+
+/* =========================================================
+   EYES: look → recognise → learn
+   ========================================================= */
+function look(){
+  gctx.drawImage(video,0,0,W,H);
+  const d=gctx.getImageData(0,0,W,H).data;
+  const raw=new Array(W*H*3), gray=new Array(W*H);
+  let s=0,s2=0;
+  for(let i=0,j=0;i<W*H;i++){ const r=d[i*4],g=d[i*4+1],b=d[i*4+2]; raw[j++]=r; raw[j++]=g; raw[j++]=b; gray[i]=(r+g+b)/3; }
+  for(const x of raw){ s+=x; s2+=x*x; }
+  const m=s/raw.length, contrast=Math.sqrt(Math.max(0,s2/raw.length-m*m))/255;
+  return { raw, gray, contrast, f: unit(raw) };
+}
+
+function familiarity(t){ return t ? clamp(t.count/40) : 0; }
+
+function createThing(c){
+  if(brain.things.length>=body.maxThings){
+    // forget the least important memory
+    let worst=null, ws=Infinity;
+    for(const t of brain.things){ const sc=t.count/(1+(brain.ageTicks-t.last)/300); if(sc<ws){ws=sc;worst=t;} }
+    if(worst){ forgetThing(worst.id, null); log(`🌫️ Forgot thing #${worst.id} to make room.`); }
+  }
+  const t={ id:brain.nextId++, f:c.f, raw:c.raw, count:1, born:brain.ageTicks, last:brain.ageTicks, valence:0 };
+  brain.things.push(t);
+  emo.dopamine=clamp(emo.dopamine+0.6); emo.bored=0; emo.tired=clamp(emo.tired+0.03);
+  log(`😮 Ooh! Something new. I'll call it thing #${t.id} until I learn its name.`);
+  return t;
+}
+
+function learnThing(t,f,raw){
+  const r=Math.max(0.004, 0.08*DNA.learnSpeed*body.learnBoost*(0.5+emo.dopamine)/(1+t.count*0.03));
+  t.f=unit(blend(t.f,f,r)); t.raw=blend(t.raw,raw,r);
+  t.count++; t.last=brain.ageTicks;
+}
+
+function forgetThing(id,intoId){
+  brain.things=brain.things.filter(t=>t.id!==id);
+  for(const w of Object.values(brain.words)){ if(w.links[id]!=null){ if(intoId) w.links[intoId]=(w.links[intoId]||0)+w.links[id]; delete w.links[id]; } }
+  for(const s of brain.sounds){ if(s.links[id]!=null){ if(intoId) s.links[intoId]=(s.links[intoId]||0)+s.links[id]; delete s.links[id]; } }
+  for(const k of Object.keys(brain.transitions)) if(k.split('>').includes(String(id))) delete brain.transitions[k];
+  if(attended && attended.id===id) attended=null;
+  if(lastAttended && lastAttended.id===id) lastAttended=null;
+}
+
+function seeStep(){
+  const {raw,gray,contrast,f}=look();
+  lastRaw=raw;
+
+  // movement → where the eyes look (innate reflex: track motion)
+  if(prevGray){
+    let mx=0,my=0,mt=0;
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=y*W+x, dd=Math.abs(gray[i]-prevGray[i]); if(dd>22){ mx+=x*dd; my+=y*dd; mt+=dd; } }
+    if(mt>400){ gazeT.x=-((mx/mt)/(W-1)-.5)*2; gazeT.y=((my/mt)/(H-1)-.5)*2; } else { gazeT.x*=0.95; gazeT.y*=0.95; }
+  }
+  prevGray=gray;
+
+  if(contrast<0.03){ // eyes covered / darkness
+    $('seeCap').textContent='Too dark: the baby sees nothing'; prevF=null; attended=null; return 0;
+  }
+
+  // surprise = how different the world is from what it expected (it expects things to stay the same)
+  let perc = prevF ? clamp((1-dot(f,prevF))*3) : 0;
+  prevF=f;
+
+  // recognise: which memory does this look like?
+  let best=null, bestSim=-1;
+  for(const t of brain.things){ const s=dot(f,t.f); if(s>bestSim){ bestSim=s; best=t; } }
+
+  let conceptSurprise=0;
+  if(best && bestSim>=DNA.newThingThreshold){
+    attended=best; cand=null;
+    learnThing(best,f,raw);
+    if(lastAttended && lastAttended.id!==best.id){
+      // learn what tends to follow what (prediction)
+      const from=lastAttended.id+'>'; let tot=0;
+      for(const k in brain.transitions) if(k.startsWith(from)) tot+=brain.transitions[k];
+      const key=from+best.id, p=tot ? (brain.transitions[key]||0)/tot : 0;
+      conceptSurprise = 1-p;
+      brain.transitions[key]=(brain.transitions[key]||0)+1;
+    }
+    lastAttended=best; lastAttendedTime=now();
+  } else {
+    attended=null;
+    // attention: only remember a new thing if it stays in view for a moment
+    if(cand && dot(cand.f,f)>DNA.newThingThreshold){ cand.n++; cand.f=unit(blend(cand.f,f,.3)); cand.raw=blend(cand.raw,raw,.3); }
+    else cand={ f, raw, n:1 };
+    if(cand.n>=DNA.attentionTicks){ attended=createThing(cand); cand=null; lastAttended=attended; lastAttendedTime=now(); conceptSurprise=1; }
+  }
+
+  // startle reflex: a sudden huge change in what it sees, softened by familiarity (habituation)
+  if(perc>0.7 && now()-lastStartle>4000){
+    emo.fear=clamp(emo.fear+0.45*(1-familiarity(attended)));
+    if(emo.fear>0.3){ lastStartle=now(); log('😳 Whoa, everything changed suddenly!'); }
+  }
+
+  $('seeCap').textContent = attended ? `Looking at: ${attended._name ? '"'+attended._name+'"' : 'thing #'+attended.id} (${Math.round(bestSim*100)}% match)` : (cand ? 'Hmm… something new? Paying attention…' : "What the baby's eyes really get: 24×18 pixels");
+  return Math.max(perc*0.6, conceptSurprise*0.5);
+}
+
+/* =========================================================
+   EARS: sound energy, sound memories, startle
+   ========================================================= */
+function hearStep(){
+  analyser.getByteFrequencyData(freq);
+  analyser.getFloatTimeDomainData(td);
+  let s=0; for(const x of td) s+=x*x; prevRms=rms; rms=Math.sqrt(s/td.length);
+  for(let b=0;b<DNA.BANDS;b++){
+    const lo=Math.floor(2*Math.pow(90,b/DNA.BANDS)), hi=Math.max(lo+1,Math.floor(2*Math.pow(90,(b+1)/DNA.BANDS)));
+    let m=0; for(let i=lo;i<hi;i++) m+=freq[i]; bands[b]=m/(hi-lo)/255;
+  }
+  noiseFloor = rms<noiseFloor ? noiseFloor*0.9+rms*0.1 : noiseFloor*0.998+rms*0.002;
+  if(babySpeaking) return;              // don't learn from its own voice
+  const event = rms>Math.max(0.012,noiseFloor*3);
+  if(!event) return;
+
+  // social sound: someone is here!
+  emo.lonely=clamp(emo.lonely-0.03); emo.happy=clamp(emo.happy+0.004);
+
+  // remember sound patterns
+  const u=unit(bands);
+  let best=null,bs=-1; for(const sd of brain.sounds){ const x=dot(u,sd.f); if(x>bs){bs=x;best=sd;} }
+  if(!best || bs<DNA.soundThreshold){
+    if(brain.sounds.length>=DNA.maxSounds){ brain.sounds.sort((a,b)=>b.count-a.count); brain.sounds.pop(); }
+    best={ id:brain.nextId++, f:u, count:0, links:{} }; brain.sounds.push(best);
+    if(brain.sounds.length>1) log(`👂 A new kind of sound! (sound #${best.id})`);
+  } else best.f=unit(blend(best.f,u,0.05*DNA.learnSpeed));
+  best.count++;
+  if(attended) best.links[attended.id]=(best.links[attended.id]||0)+0.05;   // sights & sounds that happen together get linked
+
+  // startle at sudden loud sounds; gets used to familiar ones
+  if(rms-prevRms>0.08 && now()-lastStartle>3000){
+    const fam=clamp(best.count/25);
+    emo.fear=clamp(emo.fear+0.55*(1-fam));
+    lastStartle=now();
+    log(fam>0.7 ? '🙂 Loud… but I know that sound. Not scary.' : '😨 Eek! A loud noise!');
+  }
+}
+
+/* =========================================================
+   WORDS: link heard words to what it's looking at
+   ========================================================= */
+function hearWords(text, how){
+  const words=(text.toLowerCase().match(/[a-zÀ-ɏ']+/g)||[]).filter(w=>w.length>1||w==='a');
+  if(!words.length) return;
+  const focus = attended || (lastAttended && now()-lastAttendedTime<2500 ? lastAttended : null);
+  for(const w of words){
+    const e = brain.words[w] || (brain.words[w]={count:0,links:{}});
+    e.count++; brain.wordsHeard++;
+    if(focus){
+      e.links[focus.id]=(e.links[focus.id]||0)+DNA.hebb*DNA.learnSpeed*body.learnBoost*(1+emo.dopamine);
+      for(const k in e.links) if(k!=String(focus.id)) e.links[k]*=0.97;   // competition between meanings
+    }
+  }
+  emo.lonely=clamp(emo.lonely-0.15); emo.happy=clamp(emo.happy+0.03); emo.tired=clamp(emo.tired+0.01);
+  log(`👂 ${how==='typed'?'You said':'I heard'}: "${words.join(' ')}"${focus?` while looking at ${focus._name?'"'+focus._name+'"':'#'+focus.id}`:''}`);
+}
+
+// a word names a thing if it's strongly AND specifically linked to it
+function nameOf(t){
+  let best=null, bs=0;
+  for(const [w,e] of Object.entries(brain.words)){
+    const s=e.links[t.id]||0; if(s<0.42) continue;
+    let tot=0; for(const k in e.links) tot+=e.links[k];
+    const spec=s/tot; if(spec<0.5) continue;
+    // and the thing should prefer this word over others
+    const score=s*spec; if(score>bs){ bs=score; best=w; }
+  }
+  return best;
+}
+
+function meaningOf(e){
+  let bestId=null,bs=0,tot=0;
+  for(const k in e.links){ tot+=e.links[k]; if(e.links[k]>bs){bs=e.links[k];bestId=k;} }
+  return { id:bestId, sure: tot? bs/tot : 0, strength: bs };
+}
+
+/* =========================================================
+   VOICE: babble → words
+   ========================================================= */
+function say(text, thingId, word){
+  if(!('speechSynthesis' in window)) return;
+  babySpeaking=true; lastSpeak=now();
+  const u=new SpeechSynthesisUtterance(text);
+  u.pitch=1.9; u.rate=0.85; u.volume=0.9;
+  u.onend=u.onerror=()=>setTimeout(()=>babySpeaking=false,900);
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  setTimeout(()=>babySpeaking=false,4000);
+  bubble={ text, until: now()+2600 };
+  lastSaid={ text, thingId, word, time: now() };
+}
+const SYL=['ba','ma','da','ga','pa','na','ta','wa'];
+function babble(){
+  const a=SYL[Math.floor(Math.random()*SYL.length)], b=Math.random()<.5?a:SYL[Math.floor(Math.random()*SYL.length)];
+  say(`${a}${b}${Math.random()<.4?b:''}`); log(`🍼 Babbling: "${bubble.text}" (practising sounds)`);
+}
+
+/* =========================================================
+   STAGES of development (from what it has learned)
+   ========================================================= */
+function stage(){
+  const named=brain.things.filter(t=>t._name).length, n=brain.things.length;
+  if(named>=8) return [5,'Chatterbox','Knows lots of words'];
+  if(named>=4) return [4,'Growing vocabulary',`Knows ${named} words. Next: 8`];
+  if(named>=1) return [3,'First words!',`Knows ${named} word${named>1?'s':''}. Next: 4 words`];
+  if(n>=5 && brain.ageTicks>450) return [2,'Babbling','Practising sounds. Teach it a name!'];
+  if(n>=2) return [1,'Noticing things',`Recognises ${n} things. Next: babbling`];
+  return [0,'Newborn','Show it things up close'];
+}
+
+/* =========================================================
+   SLEEP: replay & tidy memories
+   ========================================================= */
+function startSleep(){
+  if(sleeping) return;
+  sleeping=true; speechSynthesis && speechSynthesis.cancel();
+  log('😴 So sleepy… closing my eyes to sort out my memories.');
+  consolidate();
+}
+function consolidate(){
+  let merged=0, pruned=0;
+  // 1. merge memories that turned out to be the same thing
+  for(let i=0;i<brain.things.length;i++) for(let j=i+1;j<brain.things.length;j++){
+    const a=brain.things[i], b=brain.things[j];
+    if(dot(a.f,b.f)>0.93){
+      const r=b.count/(a.count+b.count);
+      a.f=unit(blend(a.f,b.f,r)); a.raw=blend(a.raw,b.raw,r); a.count+=b.count; a.valence=(a.valence+b.valence)/2;
+      forgetThing(b.id,a.id); merged++; j--;
+    }
+  }
+  // 2. forget unimportant things seen only briefly
+  for(const t of [...brain.things]) if(t.count<6 && brain.ageTicks-t.born>300){ forgetThing(t.id,null); pruned++; }
+  // a sad / low-energy brain has less room: trim down to the current memory slots
+  while(brain.things.length>body.maxThings){
+    const worst=brain.things.slice().sort((a,b)=>a.count-b.count)[0];
+    forgetThing(worst.id,null); pruned++;
+  }
+  brain.sounds=brain.sounds.filter(s=>s.count>=2);
+  // 3. strengthen the best word meanings, weaken the rest
+  for(const e of Object.values(brain.words)){
+    const m=meaningOf(e);
+    for(const k in e.links){ e.links[k]*= (k===m.id ? 1.08 : 0.9); if(e.links[k]<0.02) delete e.links[k]; }
+  }
+  log(`💭 Dreaming… merged ${merged} duplicate memor${merged===1?'y':'ies'}, forgot ${pruned} unimportant one${pruned===1?'':'s'}, strengthened word meanings.`);
+  save();
+}
+function sleepStep(){
+  emo.tired=clamp(emo.tired-0.02); emo.fear*=0.9; emo.happy+= (0.6-emo.happy)*0.05; emo.dopamine*=0.8;
+  if(brain.things.length && Math.random()<0.2){
+    // dreams replay well-known, emotional memories
+    const pool=brain.things.slice().sort((a,b)=>(b.count*(1+Math.abs(b.valence)))-(a.count*(1+Math.abs(a.valence)))).slice(0,6);
+    dreamThing=pool[Math.floor(Math.random()*pool.length)];
+  }
+  if(analyser){ hearStep(); if(rms-prevRms>0.15){ wake('😠 A loud noise woke me up! Grr.'); emo.fear=0.5; emo.angry=clamp(emo.angry+0.4); return; } }
+  if(emo.tired<=0.001) wake('🌅 I\'m awake! Memories feel tidier now.');
+}
+function wake(msg){ sleeping=false; dreamThing=null; brain.sleeps++; log(msg); save(); }
+
+/* =========================================================
+   MAIN LOOP (5 times a second)
+   ========================================================= */
+function tick(){
+  if(!running) return;
+  if(sleeping){ sleepStep(); return; }
+  brain.ageTicks++;
+
+  const s = (video && video.srcObject) ? seeStep() : 0;   // works even if only one sense is allowed
+  if(analyser) hearStep();
+  surprise=surprise*0.6+s*0.4;
+
+  // dopamine: highest for "interesting" (moderate) surprise
+  emo.dopamine=clamp(emo.dopamine*0.88 + 0.35*(4*surprise*(1-surprise)) + 0.1*surprise);
+
+  // drives drift (k keeps real-time speed the same whether it thinks fast or slow)
+  const k = body.tickMs/200;
+  emo.tired = clamp(emo.tired + (0.0011 + 0.004*surprise)*k);
+  emo.lonely= clamp(emo.lonely+ 0.0014*k);
+  emo.bored = surprise<0.04 ? clamp(emo.bored+0.005*k) : clamp(emo.bored-0.15*surprise);
+  emo.fear *= 0.94;
+  emo.angry *= Math.pow(0.985,k);
+  emo.curious=clamp(0.2+0.6*emo.bored+0.4*emo.dopamine-0.6*emo.fear-0.3*emo.angry);
+
+  // real body signals
+  if(!body.charging && body.battery<0.2){
+    emo.tired=clamp(emo.tired+0.003*k);
+    if(!body.lowLogged){ body.lowLogged=true; log(`🪫 My battery is at ${Math.round(body.battery*100)}%… I feel weak and sleepy. Please plug me in!`); }
+  } else body.lowLogged=false;
+  if(body.stress>0.5 && now()-body.lastStressLog>20000){ body.lastStressLog=now(); log('🤕 The computer is very busy… my thinking feels heavy.'); }
+
+  emo.happy = clamp(emo.happy + (0.55-emo.happy)*0.01 - 0.006*emo.lonely - 0.03*emo.fear - 0.01*emo.angry - 0.004*body.stress
+                    + (attended ? 0.015*attended.valence + 0.004*familiarity(attended) : 0));
+
+  // emotional memory: things become liked or feared depending on how it felt while seeing them
+  if(attended) attended.valence=clamp(attended.valence+0.006*((emo.happy-0.5)-1.5*emo.fear),-1,1);
+
+  // crying
+  const wasCrying=crying; crying = emo.lonely>0.85 || emo.fear>0.65;
+  if(crying && !wasCrying && now()-lastCry>12000){ lastCry=now(); say('waaah'); log(emo.fear>0.65 ? '😭 I\'m scared!' : '😭 I\'m lonely… talk to me or hug me!'); }
+
+  // speaking
+  const [st]=stage();
+  if(!crying && !babySpeaking && now()-lastSpeak>6500){
+    if(attended && attended._name && Math.random()<0.1){
+      say(attended._name+'!', attended.id, attended._name);
+      log(`🗣️ "${attended._name}!" I think that's what this is called.`);
+      emo.happy=clamp(emo.happy+0.05);
+    } else if(st>=2 && emo.happy>0.55 && Math.random()<0.02) babble();
+  }
+
+  if(emo.tired>=1) startSleep();
+
+  const t=now();
+  if(t-lastSlow>1000){ lastSlow=t; slowUpdate(); }
+  if(t-lastSave>30000){ lastSave=t; save(); }
+}
+
+/* =========================================================
+   UI rendering
+   ========================================================= */
+const face=$('face').getContext('2d');
+function rawToCanvas(raw,cv){
+  cv.width=W; cv.height=H; const c=cv.getContext('2d'); const img=c.createImageData(W,H);
+  for(let i=0;i<W*H;i++){ img.data[i*4]=raw[i*3]; img.data[i*4+1]=raw[i*3+1]; img.data[i*4+2]=raw[i*3+2]; img.data[i*4+3]=255; }
+  c.putImageData(img,0,0); return cv;
+}
+function thumb(t){ if(!t._cv || t._cvAt!==t.count){ t._cv=rawToCanvas(t.raw,t._cv||document.createElement('canvas')); t._cvAt=t.count; } return t._cv; }
+
+function drawFace(){
+  const c=face, cx=140, cy=152, e=emo, T=now()/1000;
+  c.clearRect(0,0,280,280);
+  gaze.x+=(gazeT.x-gaze.x)*0.15; gaze.y+=(gazeT.y-gaze.y)*0.15;
+  const breathe=Math.sin(T*(sleeping?1.2:2))*2;
+  if(!window.has3D){   // 2D fallback face (used only if the 3D body can't load)
+  // head
+  c.fillStyle='#ffdcbc'; c.beginPath(); c.arc(cx,cy+breathe*0.3,104,0,Math.PI*2); c.fill();
+  c.strokeStyle='#8a5a3a'; c.lineWidth=5; c.lineCap='round';
+  c.beginPath(); c.arc(cx+4,cy-108,13,Math.PI*0.15,Math.PI*1.65); c.stroke();
+  // cheeks
+  c.fillStyle=`rgba(255,110,130,${0.12+0.35*e.happy})`;
+  for(const sx of [-1,1]){ c.beginPath(); c.ellipse(cx+sx*64,cy+28,17,11,0,0,Math.PI*2); c.fill(); }
+  const ey=cy-14;
+  // eyes
+  for(const sx of [-1,1]){
+    const ex=cx+sx*38;
+    if(sleeping){ c.strokeStyle='#3a2a20'; c.lineWidth=4; c.beginPath(); c.arc(ex,ey,13,0.15*Math.PI,0.85*Math.PI); c.stroke(); continue; }
+    const blink = (Math.floor(T*10)%47===0) ? 0.15 : 1;
+    c.fillStyle='#fff'; c.beginPath(); c.ellipse(ex,ey,19,21*blink,0,0,Math.PI*2); c.fill();
+    if(blink<1) continue;
+    const pr=8+5*e.curious+3*e.fear;
+    c.fillStyle='#3b2a22'; c.beginPath(); c.arc(ex+gaze.x*7,ey+gaze.y*7,pr,0,Math.PI*2); c.fill();
+    c.fillStyle='#fff'; c.beginPath(); c.arc(ex+gaze.x*7-3,ey+gaze.y*7-4,3,0,Math.PI*2); c.fill();
+    // brows
+    c.strokeStyle='#8a5a3a'; c.lineWidth=4;
+    const inner=-e.fear*8+e.lonely*5, outer=e.fear*2;
+    c.beginPath(); c.moveTo(ex-sx*-16,ey-30+outer); c.lineTo(ex-sx*14,ey-30-inner*0.6-e.curious*4); c.stroke();
+  }
+  // mouth
+  const my=cy+46;
+  c.strokeStyle='#8a3a3a'; c.lineWidth=5;
+  if(bubble && now()<bubble.until){
+    c.fillStyle='#8a3a3a'; c.beginPath(); c.ellipse(cx,my,10,8+Math.abs(Math.sin(T*14))*5,0,0,Math.PI*2); c.fill();
+  } else if(crying){
+    c.fillStyle='#8a3a3a'; c.beginPath(); c.ellipse(cx,my+4,18,12,0,Math.PI,0,true); c.fill();
+    c.fillStyle='#6fb7ff';
+    for(const sx of [-1,1]){ const k=(T*1.5+(sx>0?.5:0))%1; c.beginPath(); c.ellipse(cx+sx*42,ey+22+k*45,4,6,0,0,Math.PI*2); c.fill(); }
+  } else if(sleeping){
+    c.beginPath(); c.arc(cx,my,6,0,Math.PI*2); c.stroke();
+  } else {
+    const m=clamp((e.happy-0.5)*2.2 - e.fear*1.2,-1,1);
+    c.beginPath(); c.moveTo(cx-30,my); c.quadraticCurveTo(cx,my+m*30,cx+30,my); c.stroke();
+  }
+  }
+  // sleep: zzz + dream bubble
+  if(sleeping){
+    c.fillStyle='#8a7a6c'; c.font='bold 20px system-ui';
+    for(let i=0;i<3;i++){ const k=(T*0.6+i/3)%1; c.globalAlpha=1-k; c.fillText('z',212+i*12,70-k*40-i*8); }
+    c.globalAlpha=1;
+    if(dreamThing){
+      c.fillStyle='#fff'; c.strokeStyle='#ddd'; c.lineWidth=2;
+      c.beginPath(); c.arc(56,64,5,0,7); c.fill(); c.stroke();
+      c.beginPath(); c.roundRect(4,4,92,52,10); c.fill(); c.stroke();
+      c.save(); c.translate(90,0); c.scale(-1,1); c.imageSmoothingEnabled=false; c.drawImage(thumb(dreamThing),0,8,84,44); c.restore();
+    }
+  }
+  // speech bubble
+  if(bubble && now()<bubble.until){
+    c.font='bold 18px system-ui'; const w=c.measureText(bubble.text).width+24;
+    c.fillStyle='#fff'; c.strokeStyle='#e0795a'; c.lineWidth=2;
+    c.beginPath(); c.roundRect(276-w,6,w,34,12); c.fill(); c.stroke();
+    c.fillStyle='#2b2420'; c.fillText(bubble.text,288-w,29);
+  }
+}
+
+function drawSenses(){
+  if(lastRaw){ rawToCanvas(lastRaw,$('seeCv')); }
+  const cv=$('earCv'), c=cv.getContext('2d'); c.clearRect(0,0,cv.width,cv.height);
+  const bw=cv.width/DNA.BANDS;
+  for(let b=0;b<DNA.BANDS;b++){ const h=bands[b]*cv.height; c.fillStyle= babySpeaking ? '#d8cfc5' : '#4b8bd6'; c.fillRect(b*bw+2,cv.height-h,bw-4,h); }
+  $('earCap').textContent = babySpeaking ? 'Ears: ignoring my own voice' : `Ears: 16 frequency bands (low → high) · loudness ${(rms*100).toFixed(1)}`;
+}
+
+function drawBars(){
+  for(const [k] of EMO_UI){ $('b_'+k).style.width=(emo[k]*100).toFixed(0)+'%'; $('v_'+k).textContent=(emo[k]*100).toFixed(0); }
+}
+
+function slowUpdate(){
+  for(const t of brain.things) t._name=nameOf(t);
+  const [st,name,sub]=stage();
+  $('stage').innerHTML=`${sleeping?'😴 ':''}${name}<small>${sub}</small>`;
+
+  // things
+  const g=$('things');
+  if(!brain.things.length) g.innerHTML='<div class="empty">Nothing yet. A newborn\'s world is just blurry light. Hold something close to the camera.</div>';
+  else {
+    g.innerHTML='';
+    for(const t of brain.things.slice().sort((a,b)=>b.count-a.count)){
+      const d=document.createElement('div'); d.className='thing'+(attended&&attended.id===t.id?' on':'');
+      const cv=document.createElement('canvas'); const src=thumb(t); cv.width=W; cv.height=H; cv.getContext('2d').drawImage(src,0,0); d.appendChild(cv);
+      const feel = t.valence>0.25 ? ' ❤️' : t.valence<-0.25 ? ' 😟' : '';
+      d.insertAdjacentHTML('beforeend',`<b>${t._name ? '"'+t._name+'"' : '#'+t.id+' ?'}</b><span class="meta">seen ${t.count}×${feel}</span>`);
+      g.appendChild(d);
+    }
+  }
+  // sounds
+  const sd=$('sounds');
+  if(!brain.sounds.length) sd.innerHTML='<span class="empty">No sounds learned yet.</span>';
+  else { sd.innerHTML=''; for(const s of brain.sounds.slice().sort((a,b)=>b.count-a.count)){ const cv=document.createElement('canvas'); cv.width=64; cv.height=26; cv.title=`sound #${s.id}, heard ${s.count}×`; const c=cv.getContext('2d'); let mx=Math.max(...s.f.map(Math.abs))||1; for(let b=0;b<s.f.length;b++){ const h=(s.f[b]/mx*0.5+0.5)*24; c.fillStyle='#4b8bd6'; c.fillRect(b*4,26-h,3,h);} sd.appendChild(cv);} }
+
+  // words
+  const entries=Object.entries(brain.words).sort((a,b)=>b[1].count-a[1].count).slice(0,14);
+  $('words').innerHTML = entries.length ? entries.map(([w,e])=>{
+    const m=meaningOf(e); const t=brain.things.find(x=>String(x.id)===m.id);
+    const named = t && t._name===w;
+    const mean = named ? `<b style="color:var(--good)">names #${t.id}</b>` : t ? `maybe #${t.id}? (${Math.round(m.sure*100)}%)` : '<span style="color:var(--muted)">no meaning yet</span>';
+    return `<tr><td><b>${w}</b></td><td>${mean}</td><td class="n">${e.count}×</td></tr>`;
+  }).join('') : '<tr><td class="empty">No words yet.</td></tr>';
+
+  // stats
+  $('bodyStats').innerHTML=[
+    ['🔋 Energy', body.hasBattery ? `${Math.round(body.battery*100)}%${body.charging?' ⚡':''}` : 'not shared by this device'],
+    ['🧠 Thinking speed', `${(1000/body.tickMs).toFixed(1)}/sec`],
+    ['💾 Memory slots', `${brain.things.length} / ${body.maxThings}`],
+    ['📈 Learning boost', `${body.learnBoost.toFixed(2)}×`],
+    ['🤕 Computer lag', `${Math.round(body.lag)} ms`],
+    ['🧮 RAM in use', body.ramMB ? body.ramMB.toFixed(0)+' MB' : 'n/a'],
+  ].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('');
+
+  const secs=Math.round((brain.awakeMs || brain.ageTicks*200)/1000);
+  const named=brain.things.filter(t=>t._name).length;
+  $('stats').innerHTML=[
+    ['Awake time',`${Math.floor(secs/60)}m ${secs%60}s`], ['Things known',brain.things.length],
+    ['Vocabulary',named], ['Words heard',brain.wordsHeard], ['Sounds known',brain.sounds.length],
+    ['Sleeps',brain.sleeps],
+    ['Skills mastered', typeof skillsMastered==='function' ? skillsMastered()+' / 5' : '0 / 5'],
+  ].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('');
+}
+
+function frame(){ drawFace(); drawBars(); if(running) drawSenses(); requestAnimationFrame(frame); }
+
+/* =========================================================
+   Controls
+   ========================================================= */
+function hug(){
+  emo.happy=clamp(emo.happy+0.25); emo.lonely=0; emo.fear*=0.3; brain.hugs++;
+  if(sleeping){ log('🤗 (a sleepy cuddle)'); return; }
+  if(lastSaid && lastSaid.word && now()-lastSaid.time<6000){
+    const e=brain.words[lastSaid.word]; if(e){ e.links[lastSaid.thingId]=(e.links[lastSaid.thingId]||0)+0.3; }
+    log(`🥰 Yay! So "${lastSaid.word}" IS right! (that memory just got stronger)`);
+    lastSaid=null;
+  } else log('🤗 Hugged! I feel safe and happy.');
+  if(attended) attended.valence=clamp(attended.valence+0.1,-1,1);
+}
+function no(){
+  if(lastSaid && lastSaid.word && now()-lastSaid.time<8000){
+    const e=brain.words[lastSaid.word]; if(e && e.links[lastSaid.thingId]) e.links[lastSaid.thingId]*=0.35;
+    log(`🤔 Oh… this isn't "${lastSaid.word}"? I'll try to remember that.`); lastSaid=null;
+  } else log('🤔 No? (I didn\'t say anything just now.)');
+  emo.happy=clamp(emo.happy-0.08); emo.angry=clamp(emo.angry+0.18);
+  if(emo.angry>0.6) log('😠 Stop saying no! I\'m getting frustrated.');
+}
+$('babyBox').onclick=e=>{ if(e.target.id!=='fsBtn') hug(); }; $('hugBtn').onclick=hug;
+$('fsBtn').onclick=()=>{ document.fullscreenElement ? document.exitFullscreen() : $('babyBox').requestFullscreen(); }; $('noBtn').onclick=no;
+function teach(){ const v=$('teach').value.trim(); if(!v) return; if(sleeping){ log('😴 Shh, I\'m sleeping.'); return; } hearWords(v,'typed'); $('teach').value=''; }
+$('teachBtn').onclick=teach; $('teach').onkeydown=e=>{ if(e.key==='Enter') teach(); };
+$('sleepBtn').onclick=()=>{ if(running) startSleep(); };
+$('resetBtn').onclick=()=>{ if(!confirm('Erase everything this baby has learned and start a new baby?')) return;
+  brain=freshBrain(); Object.assign(emo,{happy:.55,curious:.5,bored:0,fear:0,angry:0,lonely:0,tired:0,dopamine:0});
+  attended=lastAttended=cand=null; sleeping=false; if(typeof resetPlay==='function') resetPlay(); save(); $('log').innerHTML=''; log('👶 A brand-new baby. Empty memory, only DNA.'); slowUpdate(); };
+
+function bindDNA(id,key,fmt){ const el=$(id); el.value=DNA[key]; const show=()=>$(id+'V').textContent=fmt(DNA[key]); show();
+  el.oninput=()=>{ DNA[key]=parseFloat(el.value); show(); }; }
+bindDNA('thr','newThingThreshold',v=>v.toFixed(2));
+bindDNA('lr','learnSpeed',v=>v.toFixed(1)+'×');
+bindDNA('att','attentionTicks',v=>v+' ('+(v*DNA.tickMs/1000).toFixed(1)+'s)');
+
+/* =========================================================
+   Birth: open the senses
+   ========================================================= */
+function explainMediaError(e){
+  const n=e && e.name;
+  if(n==='NotAllowedError'||n==='PermissionDeniedError') return 'blocked. Click the 🔒 or camera icon at the left of the address bar, set Camera and Microphone to "Allow", then reload the page.';
+  if(n==='NotFoundError'||n==='DevicesNotFoundError') return 'not found. Check that it is plugged in and enabled in Windows Settings → Privacy & security.';
+  if(n==='NotReadableError'||n==='TrackStartError') return 'busy: another app (Zoom, Teams, the Camera app…) is using it. Close that app and try again.';
+  if(n==='SecurityError') return 'blocked for security. Open the page with start-baby.cmd.';
+  if(n==='OverconstrainedError') return 'could not be started with these settings.';
+  return (e && e.message) || 'unknown error.';
+}
+$('startBtn').onclick=async()=>{
+  const note=$('startNote');
+  // phones/iPads only allow sound and speech if they start right inside the tap, before any waiting
+  let ac=null; try{ ac=new (window.AudioContext||window.webkitAudioContext)(); ac.resume(); }catch(_){}
+  try{ if('speechSynthesis' in window){ const u=new SpeechSynthesisUtterance(' '); u.volume=0; speechSynthesis.speak(u); } }catch(_){}
+  // 1. pages opened in the wrong place can never get the camera
+  if(window.top!==window){ note.innerHTML='⚠️ This page is inside a preview frame, which can\'t use the camera. <b>Open it in a normal Chrome or Edge tab</b> (double-click <b>start-baby.cmd</b>).'; return; }
+  if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    note.innerHTML = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && /Mac/.test(navigator.platform))
+      ? '⚠️ Phones and tablets only allow the camera when the app is opened from its <b>https://</b> web address or its home-screen icon, not as a file.'
+      : '⚠️ The browser blocks the camera for pages opened as a file. Open the app from its <b>https://</b> web address, or double-click <b>start-baby.cmd</b> on this PC.';
+    return; }
+
+  // 2. ask for camera + mic; if one fails, still use the other
+  note.textContent='Asking for camera and microphone… look for the permission popup near the address bar.';
+  const problems=[]; let stream=null, gotV=false, gotA=false;
+  const V={facingMode:'user',width:{ideal:320},height:{ideal:240}}, A={echoCancellation:true,noiseSuppression:false};
+  try{ stream=await navigator.mediaDevices.getUserMedia({video:V,audio:A}); gotV=gotA=true; }
+  catch(_){
+    try{ stream=await navigator.mediaDevices.getUserMedia({video:V}); gotV=true; }catch(e){ problems.push('📷 Camera '+explainMediaError(e)); }
+    try{ const a=await navigator.mediaDevices.getUserMedia({audio:A}); if(stream) a.getAudioTracks().forEach(t=>stream.addTrack(t)); else stream=a; gotA=true; }
+    catch(e){ problems.push('🎤 Microphone '+explainMediaError(e)); }
+  }
+  if(!gotV && !gotA){ note.innerHTML=problems.join('<br>'); return; }
+
+  if(gotV){ video=$('video'); video.srcObject=stream; try{ await video.play(); }catch(_){} }
+  if(gotA){
+    if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state!=='running'){ try{ await ac.resume(); }catch(_){} }
+    const src=ac.createMediaStreamSource(stream); analyser=ac.createAnalyser(); analyser.fftSize=1024; analyser.smoothingTimeConstant=0.6;
+    src.connect(analyser); freq=new Uint8Array(analyser.frequencyBinCount); td=new Float32Array(analyser.fftSize);
+  }
+
+  // 3. storage: ask the browser to keep the baby's memory permanently (not auto-deleted)
+  if(navigator.storage && navigator.storage.persist){
+    navigator.storage.persist().then(ok=>log(ok ? '💾 My memory is stored permanently on this computer.' : '💾 Memory is saved, but the browser may clear it if the disk gets full.')).catch(()=>{});
+  }
+
+  if(gotA) startRecognition();
+  running=true; $('startBox').style.display='none';
+  for(const p of problems) log('⚠️ '+p.replace(/<[^>]+>/g,''));
+  if(!gotV) log('🙈 I can\'t see (no camera), but I can still hear, feel and practise on my playroom computer.');
+  if(!gotA) log('🙉 I can\'t hear (no microphone). Type words in the box to talk to me.');
+  log(brain.ageTicks ? `👀 I'm back! I remember ${brain.things.length} things and ${Object.keys(brain.words).length} words.` : '👶 *opens eyes for the first time* … everything is blurry light and noise.');
+  brainLoop();
+};
+
+// the brain's clock: its speed is set by the body (happy = faster, sad/low battery = slower)
+let lastTickAt=0;
+function brainLoop(){
+  const t=now();
+  if(lastTickAt && !document.hidden){
+    const dt=t-lastTickAt;
+    body.lag=body.lag*0.85+Math.max(0,dt-body.tickMs)*0.15;  // computer busy → ticks arrive late
+    if(!sleeping) brain.awakeMs=(brain.awakeMs||0)+dt;
+  }
+  lastTickAt=t;
+  updateBody(); tick();
+  setTimeout(brainLoop, body.tickMs);
+}
+
+function startRecognition(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ log('ℹ️ This browser can\'t turn speech into words, so type words in the box instead.'); return; }
+  recog=new SR(); recog.continuous=true; recog.interimResults=false; recog.lang=navigator.language||'en-US';
+  recog.onresult=e=>{ if(babySpeaking||sleeping) return; for(let i=e.resultIndex;i<e.results.length;i++) if(e.results[i].isFinal) hearWords(e.results[i][0].transcript,'heard'); };
+  recog.onerror=e=>{ if(['not-allowed','service-not-allowed','network','audio-capture'].includes(e.error)){ recogOk=false; log(`ℹ️ Speech-to-words isn't available here (${e.error}). Type words in the box instead.`); } };
+  recog.onend=()=>{ if(running && recogOk) setTimeout(()=>{ try{ recog.start(); }catch(_){} },300); };
+  try{ recog.start(); }catch(_){}
+}
+
+/* =========================================================
+   INSTALLABLE APP: works offline, opens from the home screen
+   ========================================================= */
+if('serviceWorker' in navigator && window.isSecureContext){
+  navigator.serviceWorker.register('sw.js').catch(e=>console.log('Offline mode not available here:', e.message));
+}
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && /Mac/.test(navigator.platform));
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{          // Android, Chrome, Edge
+  e.preventDefault(); installEvt=e;
+  $('installBar').style.display='flex'; $('installBtn').style.display='';
+  $('installHint').textContent='Then it opens like an app and works offline.';
+});
+$('installBtn').onclick=async()=>{
+  if(!installEvt) return; installEvt.prompt();
+  const r=await installEvt.userChoice; if(r.outcome==='accepted') $('installBar').style.display='none'; installEvt=null;
+};
+window.addEventListener('appinstalled',()=>{ $('installBar').style.display='none'; log('📲 Installed! You can open me from your home screen now.'); });
+if(isIOS && !isStandalone && window.isSecureContext){            // iPhone / iPad: Safari has no install button
+  $('installBar').style.display='flex'; $('installBtn').style.display='none';
+  $('installHint').innerHTML='📲 <b>To install:</b> tap the <b>Share</b> button (square with ↑), then <b>Add to Home Screen</b>.';
+}
+
+slowUpdate(); requestAnimationFrame(frame);
+if(brain.ageTicks) log(`💾 Found a saved brain: ${brain.things.length} things, ${Object.keys(brain.words).length} words. Wake it up!`);
+window.addEventListener('beforeunload',save);
+</script>
+
+<!-- =========================================================
+     PLAYROOM COMPUTER: learning skills by trial & error (Q-learning)
+     ========================================================= -->
+<script>
+const COLS=8, ROWS=6, CELL=40;
+const rnd=n=>Math.floor(Math.random()*n);
+const sgn=x=>x>0?1:x<0?-1:0;
+const MOVES=[[0,-1],[0,1],[-1,0],[1,0]];   // up, down, left, right
+const eq=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+function moveCur(c,a){ c[0]=clamp(c[0]+MOVES[a][0],0,COLS-1); c[1]=clamp(c[1]+MOVES[a][1],0,ROWS-1); }
+function randCell(...avoid){ let c; do{ c=[rnd(COLS),rnd(ROWS)]; }while(avoid.some(a=>eq(a,c))); return c; }
+
+/* ---------- drawing helpers ---------- */
+function rr(g,x,y,w,h,r){ g.beginPath(); g.roundRect(x,y,w,h,r); }
+function drawDesk(g){ g.fillStyle='#1f2430'; g.fillRect(0,0,320,240); g.strokeStyle='#2c3342'; g.lineWidth=1;
+  for(let x=0;x<=COLS;x++){ g.beginPath(); g.moveTo(x*CELL,0); g.lineTo(x*CELL,240); g.stroke(); }
+  for(let y=0;y<=ROWS;y++){ g.beginPath(); g.moveTo(0,y*CELL); g.lineTo(320,y*CELL); g.stroke(); } }
+function drawBtn(g,c,color,label){ g.fillStyle=color; rr(g,c[0]*CELL+4,c[1]*CELL+8,CELL-8,CELL-16,7); g.fill();
+  g.fillStyle='#fff'; g.font='bold 11px system-ui'; g.textAlign='center'; g.fillText(label,c[0]*CELL+CELL/2,c[1]*CELL+24); g.textAlign='left'; }
+function drawHandPx(g,x,y){ g.font='22px system-ui'; g.fillText('👆',x-8,y+20); }
+function drawHand(g,c){ drawHandPx(g,c[0]*CELL+CELL/2,c[1]*CELL+CELL/2); }
+
+/* ---------- the "worlds" it can practise in ---------- */
+// 1. Click a button: actions = up/down/left/right/click
+class ClickEnv{
+  reset(){ this.c=randCell(); this.b=randCell(this.c); this.t=0; }
+  state(){ return sgn(this.b[0]-this.c[0])+','+sgn(this.b[1]-this.c[1]); }
+  step(a){ this.t++;
+    if(a<4){ moveCur(this.c,a); return {r:-0.01,done:this.t>=30,ok:false}; }
+    if(eq(this.c,this.b)) return {r:1,done:true,ok:true};
+    return {r:-0.1,done:this.t>=30,ok:false}; }
+  draw(g){ drawDesk(g); drawBtn(g,this.b,'#4b8bd6','OK'); drawHand(g,this.c); }
+}
+// 2. Good vs bad: green feels good, red hurts. It isn't told which.
+class ChooseEnv{
+  reset(){ this.c=randCell(); this.gr=randCell(this.c); this.rd=randCell(this.c,this.gr); this.t=0; }
+  state(){ return sgn(this.gr[0]-this.c[0])+','+sgn(this.gr[1]-this.c[1])+'|'+sgn(this.rd[0]-this.c[0])+','+sgn(this.rd[1]-this.c[1]); }
+  step(a){ this.t++;
+    if(a<4){ moveCur(this.c,a); return {r:-0.01,done:this.t>=30,ok:false}; }
+    if(eq(this.c,this.gr)) return {r:1,done:true,ok:true};
+    if(eq(this.c,this.rd)) return {r:-1,done:true,ok:false};
+    return {r:-0.1,done:this.t>=30,ok:false}; }
+  draw(g){ drawDesk(g); drawBtn(g,this.gr,'#3aa76d',''); drawBtn(g,this.rd,'#d0473f',''); drawHand(g,this.c); }
+}
+// 3. Catch game: actions = left/stay/right
+class CatchEnv{
+  reset(){ this.bx=rnd(COLS); this.by=0; this.px=clamp(this.bx+rnd(9)-4,0,COLS-1); }
+  state(){ return clamp(this.bx-this.px,-2,2)+','+this.by; }
+  step(a){ this.px=clamp(this.px+(a-1),0,COLS-1); this.by++;
+    if(this.by>=ROWS-1){ const ok=this.px===this.bx; return {r:ok?1:-1,done:true,ok}; }
+    return {r:0,done:false,ok:false}; }
+  draw(g){ drawDesk(g); g.fillStyle='#ffcf4a'; g.beginPath(); g.arc(this.bx*CELL+CELL/2,this.by*CELL+CELL/2,12,0,7); g.fill();
+    g.fillStyle='#e0795a'; rr(g,this.px*CELL+3,(ROWS-1)*CELL+14,CELL-6,12,6); g.fill(); }
+}
+// 4. Browse a mini-web: actions = click link 1/2/3 or Back
+const WEB={ Home:['News','Fun','Science'], News:['Space','Games','Home'], Fun:['Games','Music','Animals'],
+  Science:['Space','Robots','Fun'], Games:['Robots','Fun','Home'], Music:['Fun','Animals','Home'],
+  Animals:['Cats','Dogs','Home'], Dogs:['Animals','Cats','Home'], Cats:['Dogs','Animals','Home'],
+  Space:['Science','News','Home'], Robots:['Science','Games','Home'] };
+const GOALS=['Cats','Dogs','Robots','Music','Space'];
+class BrowseEnv{
+  reset(goal){ this.goal=goal||GOALS[rnd(GOALS.length)]; this.page='Home'; this.hist=[]; this.t=0; this.hover=-1; }
+  state(){ return this.goal+'|'+this.page; }
+  step(a){ this.t++; this.hover=a;
+    if(a===3) this.page=this.hist.pop()||'Home'; else { this.hist.push(this.page); this.page=WEB[this.page][a]; }
+    if(this.page===this.goal) return {r:1,done:true,ok:true};
+    return {r:-0.05,done:this.t>=8,ok:false}; }
+  draw(g){
+    g.fillStyle='#fff'; g.fillRect(0,0,320,240);
+    g.fillStyle='#ece6de'; g.fillRect(0,0,320,30);
+    g.fillStyle='#fff'; rr(g,40,6,270,18,9); g.fill();
+    g.fillStyle='#666'; g.font='12px system-ui'; g.fillText('baby://'+this.page.toLowerCase(),50,19);
+    g.fillStyle='#555'; g.font='bold 14px system-ui'; g.fillText('◀',14,20);
+    g.fillStyle='#c0392b'; g.font='bold 13px system-ui'; g.fillText('Task: find the "'+this.goal+'" page',12,52);
+    g.fillStyle='#222'; g.font='bold 24px system-ui'; g.fillText(this.page,12,88);
+    WEB[this.page].forEach((l,i)=>{ const y=124+i*36; g.fillStyle='#1a5fd0'; g.font='16px system-ui'; g.fillText('→ '+l,22,y);
+      const w=g.measureText('→ '+l).width; g.fillRect(22,y+3,w,1.5); });
+    if(this.hover===3) drawHandPx(g,20,10); else if(this.hover>=0) drawHandPx(g,60,112+this.hover*36);
+  }
+}
+// 5. Code a robot: build a program one command at a time (forward / turn left / turn right)
+const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+const MAPS=[
+  {start:[0,4,0], star:[4,0], walls:['2,1','2,2','2,3','2,4']},
+  {start:[0,0,1], star:[4,4], walls:['1,1','2,1','3,1','1,3','2,3','3,3']},
+  {start:[2,4,0], star:[2,0], walls:['1,2','2,2','3,2']},
+];
+const CMDS=['⬆️ forward','↩️ turn left','↪️ turn right'];
+class CodeEnv{
+  reset(m){ this.m= m!=null ? m : rnd(MAPS.length); const M=MAPS[this.m]; [this.x,this.y,this.d]=M.start; this.t=0; this.prog=[]; }
+  state(){ return this.m+'|'+this.x+','+this.y+','+this.d; }
+  wall(x,y){ return x<0||y<0||x>4||y>4||MAPS[this.m].walls.includes(x+','+y); }
+  step(a){ this.t++; this.prog.push(CMDS[a]); let r=-0.02;
+    if(a===0){ const nx=this.x+DIRS[this.d][0], ny=this.y+DIRS[this.d][1];
+      if(this.wall(nx,ny)) r=-0.3; else { this.x=nx; this.y=ny; } }
+    else this.d=(this.d+(a===1?3:1))%4;
+    const M=MAPS[this.m];
+    if(this.x===M.star[0]&&this.y===M.star[1]) return {r:1,done:true,ok:true};
+    return {r,done:this.t>=30,ok:false}; }
+  draw(g){
+    g.fillStyle='#1f2430'; g.fillRect(0,0,320,240); const C=44, ox=10, oy=10, M=MAPS[this.m];
+    for(let y=0;y<5;y++) for(let x=0;x<5;x++){ g.fillStyle=M.walls.includes(x+','+y)?'#5b4a3a':'#2c3342'; g.fillRect(ox+x*C+1,oy+y*C+1,C-2,C-2); }
+    g.font='26px system-ui'; g.fillText('⭐',ox+M.star[0]*C+7,oy+M.star[1]*C+32);
+    g.save(); g.translate(ox+this.x*C+C/2,oy+this.y*C+C/2); g.rotate(this.d*Math.PI/2);
+    g.fillStyle='#7fd1ff'; g.beginPath(); g.moveTo(0,-15); g.lineTo(12,12); g.lineTo(-12,12); g.closePath(); g.fill(); g.restore();
+    g.fillStyle='#cfd6e4'; g.font='bold 12px system-ui'; g.fillText('My program:',236,22);
+    g.font='11px system-ui'; this.prog.slice(-11).forEach((c,i)=>g.fillText(c,236,42+i*17));
+  }
+}
+
+const SKILLS=[
+  {id:'click',  name:'👆 Click',        nA:5, make:()=>new ClickEnv(),  desc:'A button appears somewhere. Clicking it feels good.'},
+  {id:'choose', name:'🟢 Good vs bad',  nA:5, make:()=>new ChooseEnv(), desc:'One button feels good, the other hurts. It is not told which.'},
+  {id:'catch',  name:'🎮 Play a game',  nA:3, make:()=>new CatchEnv(),  desc:'Catching the ball feels good, missing it hurts.'},
+  {id:'browse', name:'🌐 Browse',       nA:4, make:()=>new BrowseEnv(), desc:'A mini-web of 11 pages. Reaching the page it was asked for feels good.'},
+  {id:'code',   name:'🤖 Code a robot', nA:3, make:()=>new CodeEnv(),   desc:'Put commands together so the robot reaches the star. Bumping walls hurts.'},
+];
+
+/* ---------- the learning brain for skills (Q-learning) ---------- */
+function sk(id){ brain.skills=brain.skills||{}; return brain.skills[id] || (brain.skills[id]={q:{},episodes:0,hist:[],mastered:false}); }
+function skillsMastered(){ return SKILLS.filter(d=>brain.skills && brain.skills[d.id] && brain.skills[d.id].mastered).length; }
+function qrow(S,s,nA){ return S.q[s] || (S.q[s]=new Array(nA).fill(0)); }
+function best(row){ const m=Math.max(...row), c=[]; row.forEach((v,i)=>{ if(v>=m-1e-9) c.push(i); }); return c[rnd(c.length)]; }
+function epsilon(S){ return clamp(0.6*Math.pow(0.97,S.episodes) + 0.04 + (S.mastered?0:0.08*emo.bored), 0.03, 0.7); }
+function rate(S){ const l=S.hist.slice(-20); return l.length ? l.reduce((a,b)=>a+b,0)/l.length : 0; }
+
+const play={ on:false, skill:'click', env:null, mode:'watch', timer:null, feel:null, fails:0 };
+
+function learnStep(){
+  const def=SKILLS.find(d=>d.id===play.skill), S=sk(def.id), env=play.env;
+  const s=env.state(), row=qrow(S,s,def.nA);
+  const a = Math.random()<epsilon(S) ? rnd(def.nA) : best(row);    // explore (curiosity) or use what it knows
+  const {r,done,ok}=env.step(a);
+  const next = done ? 0 : Math.max(...qrow(S,env.state(),def.nA));
+  const rpe = r + 0.9*next - row[a];                                // reward prediction error = dopamine signal
+  row[a] += clamp(0.25*body.learnBoost,0.05,0.6) * rpe;            // happier body → bigger learning steps
+  const k = play.mode==='fast' ? 0.05 : 1;                          // feelings react less to each step in fast mode
+  if(r>0.5){ emo.dopamine=clamp(emo.dopamine+k*(0.05+0.2*Math.max(0,rpe))); emo.happy=clamp(emo.happy+0.03*k); }
+  if(r<=-0.5){ emo.fear=clamp(emo.fear+0.04*k); emo.happy=clamp(emo.happy-0.02*k); }
+  if(done) endEpisode(def,S,ok);
+}
+
+function endEpisode(def,S,ok){
+  S.episodes++; S.hist.push(ok?1:0); if(S.hist.length>400) S.hist.shift();
+  play.feel={ text: ok?'💚':'💔', until: now()+(play.mode==='watch'?700:120) };
+  if(ok) play.fails=0;
+  else if(++play.fails===8){ emo.angry=clamp(emo.angry+0.15); if(play.mode==='watch') log(`😤 ${def.name}: I keep getting it wrong! Grr.`); }
+  emo.tired=clamp(emo.tired+(play.mode==='fast'?0.0004:0.004));
+  if(!S.mastered && S.hist.length>=20 && rate(S)>=0.85){
+    S.mastered=true; emo.happy=clamp(emo.happy+0.35); emo.dopamine=1; emo.angry=0;
+    log(`🎉 I figured out "${def.name}" all by myself after ${S.episodes} tries!`);
+    const nxt=SKILLS[SKILLS.indexOf(def)+1]; if(nxt) log(`🔓 New skill unlocked: ${nxt.name}`);
+    renderTabs(); save();
+  }
+  play.env.reset();
+}
+
+function playLoop(){
+  clearTimeout(play.timer);
+  if(!play.on) return;
+  if(sleeping){ drawPlay(); play.timer=setTimeout(playLoop,500); return; }
+  if(play.mode==='watch'){ learnStep(); drawPlay(); play.timer=setTimeout(playLoop, Math.max(180, body.tickMs*1.3)); }
+  else { const n=Math.round(40+300*body.power); for(let i=0;i<n;i++) learnStep(); drawPlay(); play.timer=setTimeout(playLoop,100); }
+}
+
+/* ---------- what it has learned, in words ---------- */
+function greedyA(S,s){ const row=S.q[s]; if(!row || row.every(v=>v===0)) return null; return row.indexOf(Math.max(...row)); }
+function knowledge(def,S){
+  if(def.id==='browse'){
+    return 'Routes I have learned:\n'+GOALS.map(goal=>{ const e=new BrowseEnv(); e.reset(goal); const path=['Home'];
+      for(let i=0;i<8;i++){ const a=greedyA(S,e.state()); if(a==null){ path.push('?'); break; } const r=e.step(a); path.push(a===3?'◀back':e.page); if(r.done) break; }
+      return `  find ${goal.padEnd(6)}: ${path.join(' → ')} ${path.at(-1)===goal?'✓':'✗'}`; }).join('\n');
+  }
+  if(def.id==='code'){
+    return 'Programs I would write:\n'+MAPS.map((_,m)=>{ const e=new CodeEnv(); e.reset(m); let ok=false;
+      for(let i=0;i<20;i++){ const a=greedyA(S,e.state()); if(a==null) break; const r=e.step(a); if(r.done){ ok=r.ok; break; } }
+      return `  level ${m+1}: ${e.prog.map(c=>c.split(' ')[0]).join(' ')||'(no idea yet)'} ${ok?'✓ reaches ⭐':'✗'}`; }).join('\n');
+  }
+  return `Situations it has experienced: ${Object.keys(S.q).length}`;
+}
+
+/* ---------- UI ---------- */
+const pg=$('playCv').getContext('2d');
+function drawPlay(){
+  const def=SKILLS.find(d=>d.id===play.skill), S=sk(def.id);
+  play.env.draw(pg);
+  if(play.feel && now()<play.feel.until){ pg.font='46px system-ui'; pg.fillText(play.feel.text,250,60); }
+  if(sleeping){ pg.fillStyle='rgba(0,0,0,.55)'; pg.fillRect(0,0,320,240); pg.fillStyle='#fff'; pg.font='bold 18px system-ui'; pg.fillText('😴 sleeping…',105,125); }
+  $('playInfo').textContent=`${def.desc}  ·  Tries: ${S.episodes}  ·  Success (last 20): ${Math.round(rate(S)*100)}%  ·  Exploring: ${Math.round(epsilon(S)*100)}%${S.mastered?'  ·  ✅ Mastered':''}`;
+  $('playKnow').textContent=knowledge(def,S);
+  // learning curve
+  const cv=$('curveCv'), c=cv.getContext('2d'), h=S.hist; c.clearRect(0,0,cv.width,cv.height);
+  c.strokeStyle='#4aa37a88'; c.setLineDash([4,4]); c.beginPath(); const y85=cv.height-0.85*(cv.height-8)-4; c.moveTo(0,y85); c.lineTo(cv.width,y85); c.stroke(); c.setLineDash([]);
+  if(h.length>1){ c.strokeStyle='#e0795a'; c.lineWidth=2; c.beginPath();
+    for(let i=0;i<h.length;i++){ const w=h.slice(Math.max(0,i-9),i+1), v=w.reduce((a,b)=>a+b,0)/w.length;
+      const x=i/(h.length-1)*cv.width, y=cv.height-v*(cv.height-8)-4; i?c.lineTo(x,y):c.moveTo(x,y); } c.stroke(); }
+}
+function unlocked(i){ return i===0 || sk(SKILLS[i-1].id).mastered; }
+function selectSkill(id){ play.skill=id; play.env=SKILLS.find(d=>d.id===id).make(); play.env.reset(); play.fails=0; renderTabs(); drawPlay(); }
+function renderTabs(){
+  const box=$('skillTabs'); box.innerHTML='';
+  SKILLS.forEach((d,i)=>{ const S=sk(d.id), ok=unlocked(i), b=document.createElement('button');
+    b.disabled=!ok; b.textContent=(ok?'':'🔒 ')+d.name+(S.mastered?' ✅':'');
+    if(!ok){ b.title='Master the previous skill first'; b.style.opacity=.5; }
+    if(d.id===play.skill){ b.style.borderColor='var(--accent)'; b.style.fontWeight='600'; }
+    b.onclick=()=>selectSkill(d.id); box.appendChild(b); });
+}
+function resetPlay(){ play.on=false; $('practiceBtn').textContent='▶️ Start practising'; selectSkill('click'); }
+$('practiceBtn').onclick=()=>{ play.on=!play.on; $('practiceBtn').textContent=play.on?'⏸️ Pause':'▶️ Start practising';
+  if(play.on) log(`🧸 Practising "${SKILLS.find(d=>d.id===play.skill).name}" on the playroom computer…`); playLoop(); };
+$('speedSel').onchange=e=>{ play.mode=e.target.value; };
+$('forgetSkillBtn').onclick=()=>{ const def=SKILLS.find(d=>d.id===play.skill);
+  if(!confirm(`Erase everything it learned about "${def.name}"?`)) return;
+  brain.skills[def.id]={q:{},episodes:0,hist:[],mastered:false}; log(`🧽 Forgot how to do "${def.name}".`); renderTabs(); drawPlay(); save(); };
+
+// start on the first skill not yet mastered
+selectSkill((SKILLS.find((d,i)=>unlocked(i) && !sk(d.id).mastered) || SKILLS[0]).id);
+</script>
+
+<!-- =========================================================
+     3D BODY: a procedural baby that grows with its brain
+     ========================================================= -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const box=document.getElementById('babyBox');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.domElement.className='three';
+box.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(30,1,0.1,50);
+function resize(){ const w=box.clientWidth,h=box.clientHeight; renderer.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(box); resize();
+
+// lights + floor
+scene.add(new THREE.HemisphereLight(0xfff3e4,0x9a8270,1.1));
+const key=new THREE.DirectionalLight(0xffffff,2.2); key.position.set(2.5,4,3.5); key.castShadow=true;
+key.shadow.mapSize.set(2048,2048); Object.assign(key.shadow.camera,{left:-2,right:2,top:3,bottom:-1}); scene.add(key);
+const rim=new THREE.DirectionalLight(0xffd6c0,1.0); rim.position.set(-3,2,-2); scene.add(rim);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(2.4,64),new THREE.MeshStandardMaterial({color:0xf3e6d8,roughness:1}));
+floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
+
+// materials
+const SKIN=new THREE.Color(0xf5c9a8), ANGRY=new THREE.Color(0xf09a86);
+const skin=new THREE.MeshPhysicalMaterial({color:SKIN.clone(),roughness:0.6,sheen:0.6,sheenColor:new THREE.Color(0xffc4b0),sheenRoughness:0.5,clearcoat:0.08});
+const cloth=new THREE.MeshStandardMaterial({color:0x8fc1e3,roughness:0.95});
+const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.15});
+const irisMat=new THREE.MeshStandardMaterial({color:0x5a3a24,roughness:0.25});
+const pupilMat=new THREE.MeshStandardMaterial({color:0x140c08,roughness:0.2});
+const hairMat=new THREE.MeshStandardMaterial({color:0x6b4428,roughness:0.8});
+const lipMat=new THREE.MeshStandardMaterial({color:0xb0505a,roughness:0.5});
+const mouthIn=new THREE.MeshStandardMaterial({color:0x5a1e24,roughness:0.7});
+const tearMat=new THREE.MeshPhysicalMaterial({color:0x9fd3ff,roughness:0.05,transparent:true,opacity:0.85});
+const mesh=(g,m)=>{ const o=new THREE.Mesh(g,m); o.castShadow=true; o.receiveShadow=true; return o; };
+
+// skeleton
+const baby=new THREE.Group(); scene.add(baby);
+const hips=new THREE.Group(); baby.add(hips);
+const torso=mesh(new THREE.CapsuleGeometry(0.3,0.32,10,32),cloth); hips.add(torso);
+const neck=new THREE.Group(); hips.add(neck);
+const head=new THREE.Group(); head.position.y=0.36; neck.add(head);
+const skull=mesh(new THREE.SphereGeometry(0.42,64,48),skin); skull.scale.set(1,1.04,0.97); head.add(skull);
+for(const s of [-1,1]){
+  const cheek=mesh(new THREE.SphereGeometry(0.16,32,24),skin); cheek.position.set(s*0.19,-0.12,0.24); head.add(cheek);
+  const ear=mesh(new THREE.SphereGeometry(0.09,24,16),skin); ear.scale.set(0.45,1,0.8); ear.position.set(s*0.41,0,0); head.add(ear);
+}
+const nose=mesh(new THREE.SphereGeometry(0.045,24,16),skin); nose.position.set(0,-0.06,0.41); head.add(nose);
+const curl=mesh(new THREE.TorusGeometry(0.05,0.016,10,24,Math.PI*1.6),hairMat); curl.position.set(0.02,0.45,0.05); curl.rotation.set(0.3,0,0.4); head.add(curl);
+
+// blush
+const blushTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d');
+  const r=g.createRadialGradient(32,32,0,32,32,32); r.addColorStop(0,'rgba(255,110,130,1)'); r.addColorStop(1,'rgba(255,110,130,0)');
+  g.fillStyle=r; g.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })();
+const blushMat=new THREE.MeshBasicMaterial({map:blushTex,transparent:true,depthWrite:false});
+const blush=[-1,1].map(s=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(0.16,0.11),blushMat); m.position.set(s*0.2,-0.1,0.402); head.add(m); return m; });
+
+// eyes with lids, brows, gaze
+const eyes=[-1,1].map(s=>{
+  const g=new THREE.Group(); g.position.set(s*0.15,0.04,0.33); head.add(g);
+  g.add(mesh(new THREE.SphereGeometry(0.085,32,24),white));
+  const pivot=new THREE.Group(); g.add(pivot);
+  const iris=new THREE.Mesh(new THREE.SphereGeometry(0.055,32,24),irisMat); iris.scale.z=0.4; iris.position.z=0.07; pivot.add(iris);
+  const pupil=new THREE.Mesh(new THREE.SphereGeometry(0.03,24,16),pupilMat); pupil.scale.z=0.4; pupil.position.z=0.08; pivot.add(pupil);
+  const glint=new THREE.Mesh(new THREE.SphereGeometry(0.012,12,8),new THREE.MeshBasicMaterial({color:0xffffff})); glint.position.set(-0.02,0.022,0.088); pivot.add(glint);
+  const lid=mesh(new THREE.SphereGeometry(0.098,32,16,0,Math.PI*2,0,Math.PI/2),skin); g.add(lid);
+  const brow=mesh(new THREE.CapsuleGeometry(0.014,0.08,4,8),hairMat); brow.position.set(0,0.14,0.05); g.add(brow);
+  return {s,pivot,pupil,lid,brow};
+});
+
+// mouth: smile tube (rebuilt as mood changes) + open mouth
+const mouth=new THREE.Group(); mouth.position.set(0,-0.2,0.36); head.add(mouth);
+let smileMesh=null, smileKey=null;
+function setSmile(v){ const q=Math.round(v*20)/20; if(q===smileKey) return; smileKey=q;
+  if(smileMesh){ mouth.remove(smileMesh); smileMesh.geometry.dispose(); }
+  const c=new THREE.QuadraticBezierCurve3(V(-0.08,0.01*q,0),V(0,-q*0.09,0.025),V(0.08,0.01*q,0));
+  smileMesh=new THREE.Mesh(new THREE.TubeGeometry(c,24,0.014,8,false),lipMat); mouth.add(smileMesh); }
+const openMouth=new THREE.Mesh(new THREE.SphereGeometry(0.06,24,16),mouthIn); openMouth.scale.z=0.4; mouth.add(openMouth);
+const tears=[-1,1].map(s=>{ const t=new THREE.Mesh(new THREE.SphereGeometry(0.022,12,8),tearMat); t.scale.y=1.4; head.add(t); return {s,t}; });
+
+// limbs
+const arms=[-1,1].map(s=>{
+  const sh=new THREE.Group(); hips.add(sh);
+  const upper=mesh(new THREE.CapsuleGeometry(0.075,0.22,8,16),cloth); sh.add(upper);
+  const hand=mesh(new THREE.SphereGeometry(0.085,24,16),skin); sh.add(hand);
+  return {s,sh,upper,hand};
+});
+const legs=[-1,1].map(s=>{
+  const hp=new THREE.Group(); hp.position.set(s*0.15,0.08,0); hips.add(hp);
+  const thigh=mesh(new THREE.CapsuleGeometry(0.1,0.22,8,16),cloth); hp.add(thigh);
+  const foot=mesh(new THREE.SphereGeometry(0.095,24,16),skin); foot.scale.set(0.9,0.7,1.3); hp.add(foot);
+  return {s,hp,thigh,foot};
+});
+
+// animation state
+const lerp=(a,b,t)=>a+(b-a)*t;
+const st={grow:0,stand:0,recline:1,lie:0,hug:0};
+box.addEventListener('click',()=>{ st.hug=1; });
+const clock=new THREE.Clock();
+
+function animate(){
+  const T=clock.getElapsedTime(), e=emo;
+  const [stg]=stage();
+  const talking = bubble && performance.now()<bubble.until;
+
+  // GROWTH: proportions change as it learns (big head + short limbs → longer body)
+  const g=clamp(stg/5 + Math.min(brain.things.length,30)/300 + skillsMastered()*0.05);
+  st.grow=lerp(st.grow,g,0.02);
+  st.stand=lerp(st.stand, (stg>=4 || skillsMastered()>=3) && !sleeping ? 1 : 0, 0.03);
+  st.recline=lerp(st.recline, stg===0 ? 1 : 0, 0.03);
+  st.lie=lerp(st.lie, sleeping ? 1 : 0, 0.04);
+  st.hug*=0.92;
+  const G=st.grow, ts=1+0.35*G, ls=1+0.8*G, as=1+0.55*G, hs=1-0.18*G;
+  baby.scale.setScalar(0.8+0.45*G);
+  torso.scale.y=ts; torso.position.y=0.46*ts; neck.position.y=0.86*ts; head.scale.setScalar(hs);
+  for(const a of arms){ a.sh.position.set(a.s*0.31,0.68*ts,0); a.upper.scale.y=as; a.upper.position.y=-0.16*as; a.hand.position.y=-0.34*as; }
+  for(const l of legs){ l.thigh.scale.y=ls; l.thigh.position.y=-0.17*ls; l.foot.position.set(0,-0.37*ls,0.05); }
+
+  // POSE: reclined newborn → sitting → standing → lying down asleep
+  const breathe=Math.sin(T*(sleeping?1.3:2.4));
+  const bounce = e.happy>0.7 && !sleeping ? Math.abs(Math.sin(T*6))*0.04*(e.happy-0.7)/0.3 : 0;
+  hips.position.y = lerp(0.06,0.38*ls+0.06,st.stand) + bounce + st.hug*0.12*Math.abs(Math.sin(T*12));
+  hips.rotation.x = -0.45*st.recline;
+  baby.rotation.z = st.lie*Math.PI/2;
+  baby.position.set(st.lie*0.55, st.lie*0.42*baby.scale.x, 0);
+  torso.scale.x=torso.scale.z=1+0.02*breathe;
+
+  // HEAD follows what it's looking at; droops when bored; shakes when crying
+  const shake = crying ? Math.sin(T*9)*0.15 : 0;
+  head.rotation.y=lerp(head.rotation.y, sleeping?0:gaze.x*0.45+shake, 0.12);
+  head.rotation.x=lerp(head.rotation.x, sleeping?0.1:gaze.y*0.25+e.bored*0.25-e.curious*0.05, 0.08);
+  head.rotation.z=lerp(head.rotation.z, sleeping?0:Math.sin(T*0.7)*0.12*e.curious, 0.05);
+
+  // ARMS & LEGS: body language
+  for(const a of arms){
+    let z=0.3+0.05*Math.sin(T*1.5+a.s), x=-0.25;
+    if(sleeping){ z=0.15; x=-0.6; }
+    else if(crying){ z=0.7+0.5*Math.sin(T*8+a.s*2); x=-0.7+0.4*Math.sin(T*7+a.s); }
+    else if(e.fear>0.4){ z=0.1+Math.sin(T*30)*0.03; x=-1.2; }
+    else if(st.hug>0.2){ z=0.2; x=-1.4; }
+    else if(e.happy>0.68){ z=1.1+0.45*Math.sin(T*6+a.s*1.5); x=-0.3; }
+    else if(e.angry>0.5){ z=0.5+0.25*Math.sin(T*10); x=-0.9; }
+    a.sh.rotation.z=lerp(a.sh.rotation.z,a.s*z,0.15); a.sh.rotation.x=lerp(a.sh.rotation.x,x,0.15);
+  }
+  for(const l of legs){
+    const kick = !sleeping && (e.happy>0.7 || crying) ? Math.sin(T*7+l.s*1.7)*0.35 : 0;
+    l.hp.rotation.x=lerp(l.hp.rotation.x, -Math.PI/2*(1-st.stand)+kick*(1-st.stand), 0.15);
+    l.hp.rotation.z=l.s*0.12*(1-st.stand);
+  }
+
+  // FACE: eyes, lids, brows, mouth, tears, blush, angry flush
+  const blink = (T%4.2)<0.12 ? 1 : 0;
+  let closed = sleeping ? 1 : Math.max(blink, e.happy>0.8?0.3:0, e.angry*0.35, e.tired*0.45);
+  if(e.fear>0.4 && !sleeping) closed=0;
+  for(const ey of eyes){
+    ey.lid.rotation.x=lerp(ey.lid.rotation.x, -0.65 + (Math.PI/2+0.7)*closed - e.fear*0.3, 0.3);
+    ey.pivot.rotation.y=lerp(ey.pivot.rotation.y, gaze.x*0.45, 0.2);
+    ey.pivot.rotation.x=lerp(ey.pivot.rotation.x, gaze.y*0.35, 0.2);
+    ey.pupil.scale.setScalar(0.8+0.5*e.curious+0.4*e.fear); ey.pupil.scale.z*=0.4;
+    const d=-ey.s*(e.fear*0.5+e.lonely*0.3-e.angry*0.6);
+    ey.brow.rotation.z=lerp(ey.brow.rotation.z, Math.PI/2+d, 0.15);
+    ey.brow.position.y=lerp(ey.brow.position.y, 0.14+e.fear*0.03+e.curious*0.015-e.angry*0.025, 0.15);
+  }
+  const open = talking ? 0.6+0.6*Math.abs(Math.sin(T*14)) : crying ? 1.3 : 0;
+  openMouth.visible = open>0; openMouth.scale.set(crying?1.4:0.9, Math.max(0.01,open), 0.4);
+  setSmile(sleeping ? 0.1 : clamp((e.happy-0.5)*2.2 - e.fear*1.2 - e.angry*0.9, -1, 1));
+  if(smileMesh) smileMesh.visible = !openMouth.visible;
+  for(const tr of tears){ const k=(T*1.4+(tr.s>0?0.5:0))%1; tr.t.visible=crying; tr.t.position.set(tr.s*0.16,-0.04-k*0.3,0.36+0.03*Math.sin(k*3)); }
+  blushMat.opacity=0.12+0.55*e.happy+0.3*e.angry;
+  skin.color.lerpColors(SKIN,ANGRY,e.angry*0.5);
+
+  // CAMERA frames the baby as it grows
+  const height=(hips.position.y+0.86*ts+0.4*hs*2)*baby.scale.x;
+  const ty=lerp(height*0.6,0.45*baby.scale.x,st.lie);
+  cam.position.set(Math.sin(T*0.15)*0.35, ty+0.25, 2.4+height*1.15);
+  cam.lookAt(0,ty,0);
+
+  renderer.render(scene,cam);
+  requestAnimationFrame(animate);
+}
+window.has3D=true;
+animate();
+</script>
+</body>
+</html>
